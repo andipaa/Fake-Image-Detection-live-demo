@@ -1,6 +1,6 @@
 "use client";
 
-import { useCallback, useEffect, useRef, useState } from "react";
+import { Fragment, useCallback, useEffect, useRef, useState } from "react";
 
 import { muatModel, prediksi } from "@/lib/model";
 
@@ -22,6 +22,7 @@ export default function Home() {
   const [file, setFile] = useState<File | null>(null);
   const [preview, setPreview] = useState<string | null>(null);
   const [dragging, setDragging] = useState(false);
+  const [dragHalaman, setDragHalaman] = useState(false);
   const [loading, setLoading] = useState(false);
   const [hasil, setHasil] = useState<Hasil | null>(null);
   const [error, setError] = useState<string | null>(null);
@@ -36,6 +37,7 @@ export default function Home() {
   const captureRef = useRef<HTMLInputElement>(null);
   const videoRef = useRef<HTMLVideoElement>(null);
   const streamRef = useRef<MediaStream | null>(null);
+  const dragCounterRef = useRef(0);
 
   useEffect(() => {
     return () => {
@@ -73,6 +75,95 @@ export default function Home() {
     setAsli(url);
     setCropOpen(true);
   }, []);
+
+  // Seret gambar ke mana saja di halaman, atau tempel dengan Ctrl+V:
+  // gambar langsung terpasang di lingkaran scan dan masuk alur crop biasa.
+  useEffect(() => {
+    const sibuk = cropOpen || kamera || loading;
+
+    function adaFile(e: DragEvent) {
+      return Array.from(e.dataTransfer?.types ?? []).includes("Files");
+    }
+
+    function saatPaste(e: ClipboardEvent) {
+      if (sibuk) return;
+      const target = e.target as HTMLElement | null;
+      if (
+        target &&
+        (target.tagName === "INPUT" ||
+          target.tagName === "TEXTAREA" ||
+          target.tagName === "SELECT" ||
+          target.isContentEditable)
+      ) {
+        return;
+      }
+      const item = Array.from(e.clipboardData?.items ?? []).find(
+        (i) => i.kind === "file" && i.type.startsWith("image/"),
+      );
+      const f = item?.getAsFile();
+      if (!f) return;
+      e.preventDefault();
+      pilihFile(f);
+    }
+
+    function saatDragEnter(e: DragEvent) {
+      if (!adaFile(e)) return;
+      e.preventDefault();
+      dragCounterRef.current += 1;
+      if (!sibuk) setDragHalaman(true);
+    }
+
+    function saatDragOver(e: DragEvent) {
+      if (!adaFile(e)) return;
+      // Cegah browser membuka file yang diseret.
+      e.preventDefault();
+      if (e.dataTransfer) e.dataTransfer.dropEffect = "copy";
+      if (!sibuk) setDragHalaman(true);
+    }
+
+    function saatDragLeave(e: DragEvent) {
+      if (!adaFile(e)) return;
+      dragCounterRef.current -= 1;
+      if (dragCounterRef.current <= 0 || e.relatedTarget === null) {
+        dragCounterRef.current = 0;
+        setDragHalaman(false);
+      }
+    }
+
+    function saatDrop(e: DragEvent) {
+      if (!adaFile(e)) return;
+      // Drop tepat di lingkaran sudah ditangani handler lingkaran
+      // (handler itu memanggil preventDefault lebih dulu).
+      const sudahDitangani = e.defaultPrevented;
+      e.preventDefault();
+      dragCounterRef.current = 0;
+      setDragHalaman(false);
+      setDragging(false);
+      if (sibuk || sudahDitangani) return;
+      const files = Array.from(e.dataTransfer?.files ?? []);
+      pilihFile(files.find((f) => f.type.startsWith("image/")) ?? files[0]);
+    }
+
+    function saatBlur() {
+      dragCounterRef.current = 0;
+      setDragHalaman(false);
+    }
+
+    window.addEventListener("paste", saatPaste);
+    window.addEventListener("dragenter", saatDragEnter);
+    window.addEventListener("dragover", saatDragOver);
+    window.addEventListener("dragleave", saatDragLeave);
+    window.addEventListener("drop", saatDrop);
+    window.addEventListener("blur", saatBlur);
+    return () => {
+      window.removeEventListener("paste", saatPaste);
+      window.removeEventListener("dragenter", saatDragEnter);
+      window.removeEventListener("dragover", saatDragOver);
+      window.removeEventListener("dragleave", saatDragLeave);
+      window.removeEventListener("drop", saatDrop);
+      window.removeEventListener("blur", saatBlur);
+    };
+  }, [pilihFile, cropOpen, kamera, loading]);
 
   const matikanKamera = useCallback(() => {
     streamRef.current?.getTracks().forEach((t) => t.stop());
@@ -171,7 +262,25 @@ export default function Home() {
     <>
       <div className="bg-grid" aria-hidden="true" />
       <div className="page-scan" aria-hidden="true" />
-      <main className="mx-auto max-w-2xl px-5 pb-20 pt-12 text-center sm:px-8">
+      {dragHalaman && (
+        <div
+          aria-hidden="true"
+          className="pointer-events-none fixed inset-0 z-40 flex items-center justify-center bg-[#071224]/70 p-4 sm:p-6"
+        >
+          <div className="flex h-full w-full items-center justify-center rounded-3xl border-2 border-dashed border-[#60a5fa] bg-[#2563eb]/10 shadow-[inset_0_0_60px_rgba(37,99,235,0.35)]">
+            <div className="fade-up px-6 text-center">
+              <p className="text-2xl font-extrabold text-[#e0ecff] sm:text-3xl">
+                Lepas untuk memindai
+              </p>
+              <p className="mt-2 font-mono text-xs text-[#8fb0d8]">
+                gambar langsung terpasang di tempat scan · JPG, PNG, WebP ·
+                maks 10 MB
+              </p>
+            </div>
+          </div>
+        </div>
+      )}
+      <main className="mx-auto max-w-6xl overflow-x-clip px-5 pb-20 pt-12 text-center sm:px-8">
         {/* Kepala halaman */}
         <header>
           <p className="font-mono text-[11px] uppercase tracking-[0.3em] text-[#60a5fa]">
@@ -185,8 +294,11 @@ export default function Home() {
           </p>
         </header>
 
-        {/* Lingkaran unggah */}
-        <section aria-label="Unggah gambar" className="mt-10">
+        {/* HUD samping + lingkaran unggah */}
+        <div className="mt-10 grid items-start gap-8 lg:grid-cols-[1fr_minmax(0,34rem)_1fr]">
+          <PanelPerforma />
+          <div className="order-first min-w-0 lg:order-none">
+        <section aria-label="Unggah gambar">
           <div
             role="button"
             tabIndex={0}
@@ -205,6 +317,8 @@ export default function Home() {
             onDragLeave={() => setDragging(false)}
             onDrop={(e) => {
               e.preventDefault();
+              // Jangan sampai handler drop global ikut memproses gambar ini.
+              e.stopPropagation();
               setDragging(false);
               pilihFile(e.dataTransfer.files?.[0]);
             }}
@@ -245,6 +359,10 @@ export default function Home() {
             )}
           </div>
 
+          <p className="mt-3 font-mono text-xs text-[#8fb0d8]">
+            atau seret gambar ke halaman · Ctrl+V untuk tempel
+          </p>
+
           <input
             ref={inputRef}
             type="file"
@@ -267,20 +385,20 @@ export default function Home() {
             </p>
           )}
 
-          <div className="mt-6 flex flex-wrap items-center justify-center gap-3">
+          <div className="mx-auto mt-6 flex w-full max-w-md flex-wrap items-center justify-center gap-2 sm:gap-3 xl:max-w-none xl:flex-nowrap">
             {kamera ? (
               <>
                 <button
                   type="button"
                   onClick={jepret}
-                  className="rounded-full bg-[#2563eb] px-10 py-3 font-bold text-white shadow-[0_0_24px_rgba(37,99,235,0.45)]"
+                  className="min-w-0 flex-1 basis-[calc(50%-0.25rem)] whitespace-nowrap rounded-full bg-[#2563eb] px-6 py-3 font-bold text-white shadow-[0_0_24px_rgba(37,99,235,0.45)] sm:flex-none sm:basis-auto sm:px-10"
                 >
                   Jepret
                 </button>
                 <button
                   type="button"
                   onClick={matikanKamera}
-                  className="rounded-full border border-[#2b4f7e] px-6 py-3 font-medium text-[#c7dcf7]"
+                  className="min-w-0 flex-1 basis-[calc(50%-0.25rem)] whitespace-nowrap rounded-full border border-[#2b4f7e] px-3 py-3 text-sm font-medium text-[#c7dcf7] sm:flex-none sm:basis-auto sm:px-6 sm:text-base"
                 >
                   Batal
                 </button>
@@ -290,7 +408,7 @@ export default function Home() {
                 type="button"
                 onClick={bukaKamera}
                 disabled={loading}
-                className="rounded-full border border-[#2b4f7e] px-6 py-3 font-medium text-[#c7dcf7] transition-colors hover:border-[#60a5fa] disabled:opacity-30"
+                className="min-w-0 flex-1 basis-[calc(50%-0.25rem)] whitespace-nowrap rounded-full border border-[#2b4f7e] px-3 py-3 text-sm font-medium text-[#c7dcf7] transition-colors hover:border-[#60a5fa] disabled:opacity-30 sm:flex-none sm:basis-auto sm:px-6 sm:text-base"
               >
                 Foto pakai kamera
               </button>
@@ -299,7 +417,7 @@ export default function Home() {
               type="button"
               onClick={analisis}
               disabled={!file || loading}
-              className="rounded-full bg-[#2563eb] px-10 py-3 font-bold text-white shadow-[0_0_24px_rgba(37,99,235,0.45)] transition-opacity disabled:cursor-not-allowed disabled:opacity-30 disabled:shadow-none"
+              className="min-w-0 flex-1 basis-[calc(50%-0.25rem)] whitespace-nowrap rounded-full bg-[#2563eb] px-6 py-3 font-bold text-white shadow-[0_0_24px_rgba(37,99,235,0.45)] transition-opacity disabled:cursor-not-allowed disabled:opacity-30 disabled:shadow-none sm:flex-none sm:basis-auto sm:px-10"
             >
               {loading ? "Memindai…" : "Pindai"}
             </button>
@@ -308,7 +426,7 @@ export default function Home() {
                 type="button"
                 onClick={() => setCropOpen(true)}
                 disabled={loading}
-                className="rounded-full border border-[#2b4f7e] px-6 py-3 font-medium text-[#c7dcf7] transition-colors hover:border-[#60a5fa] disabled:opacity-30"
+                className="min-w-0 flex-1 basis-[calc(50%-0.25rem)] whitespace-nowrap rounded-full border border-[#2b4f7e] px-3 py-3 text-sm font-medium text-[#c7dcf7] transition-colors hover:border-[#60a5fa] disabled:opacity-30 sm:flex-none sm:basis-auto sm:px-6 sm:text-base"
               >
                 Pangkas
               </button>
@@ -318,7 +436,7 @@ export default function Home() {
                 type="button"
                 onClick={reset}
                 disabled={loading}
-                className="rounded-full border border-[#2b4f7e] px-6 py-3 font-medium text-[#c7dcf7] transition-colors hover:border-[#60a5fa] disabled:opacity-30"
+                className="min-w-0 flex-1 basis-[calc(50%-0.25rem)] whitespace-nowrap rounded-full border border-[#2b4f7e] px-3 py-3 text-sm font-medium text-[#c7dcf7] transition-colors hover:border-[#60a5fa] disabled:opacity-30 sm:flex-none sm:basis-auto sm:px-6 sm:text-base"
               >
                 Ganti gambar
               </button>
@@ -400,69 +518,14 @@ export default function Home() {
           )}
         </section>
 
-        {/* Angka jujur */}
-        <section
-          className="mt-16 border-t border-[#1e3a5f] pt-8"
-          aria-label="Performa model"
-        >
-          <h2 className="font-mono text-[11px] uppercase tracking-[0.3em] text-[#8fb0d8]">
-            Performa pada data test (6.000 gambar, tidak dipakai training)
-          </h2>
-          <dl className="mt-6 grid grid-cols-2 gap-x-6 gap-y-6 sm:grid-cols-4">
-            <Angka nilai="96,32%" label="Akurasi test final — TTA + threshold 0,31" />
-            <Angka nilai="94,98%" label="Akurasi standar — threshold 0,5, tanpa TTA" />
-            <Angka nilai="40.000" label="Subset seimbang 20rb Real + 20rb Fake, split 70/15/15" />
-            <Angka nilai="221" label="Gambar test yang salah dari 6.000" />
-          </dl>
-
-          <div className="mt-8 overflow-x-auto">
-            <table className="mx-auto w-full max-w-xl border-collapse text-left text-sm text-[#c7dcf7]">
-              <caption className="pb-2 text-left font-medium text-[#e0ecff]">
-                Confusion matrix (baris = aktual, kolom = prediksi)
-              </caption>
-              <thead>
-                <tr className="border-b-2 border-[#2b4f7e]">
-                  <th className="py-2 pr-4 font-medium" />
-                  <th className="py-2 pr-4 font-medium">Prediksi Real</th>
-                  <th className="py-2 font-medium">Prediksi Fake</th>
-                </tr>
-              </thead>
-              <tbody className="font-mono">
-                <tr className="border-b border-[#1e3a5f]">
-                  <th className="py-2 pr-4 text-left font-sans font-medium">Aktual Real</th>
-                  <td className="py-2 pr-4">2.894</td>
-                  <td className="py-2">106</td>
-                </tr>
-                <tr className="border-b border-[#1e3a5f]">
-                  <th className="py-2 pr-4 text-left font-sans font-medium">Aktual Fake</th>
-                  <td className="py-2 pr-4">115</td>
-                  <td className="py-2">2.885</td>
-                </tr>
-              </tbody>
-            </table>
           </div>
-        </section>
+          <PanelConfusion />
+        </div>
 
-        {/* Cara kerja + keterbatasan */}
-        <section className="mt-12 grid gap-10 border-t border-[#1e3a5f] pt-8 text-left sm:grid-cols-2">
-          <div>
-            <h2 className="font-semibold text-[#e0ecff]">Cara model dilatih</h2>
-            <ul className="mt-3 list-disc space-y-2 pl-5 text-sm leading-relaxed text-[#a9c4e4]">
-              <li>
-                Dataset 140K Real and Fake Faces: Real dari FFHQ, Fake hasil
-                StyleGAN. Dipakai subset seimbang 40.000 gambar.
-              </li>
-              <li>
-                Xception pre-trained ImageNet → GlobalAveragePooling → Dropout
-                0,3 → Dense sigmoid. Feature extraction 4 epoch, lalu
-                fine-tuning 60 layer terakhir.
-              </li>
-              <li>
-                Threshold dipilih dari data validasi, bukan data test. Data test
-                hanya dipakai sekali untuk angka di atas.
-              </li>
-            </ul>
-          </div>
+        <DokumentasiTraining />
+
+        {/* Keterbatasan */}
+        <section className="mt-12 border-t border-[#1e3a5f] pt-8 text-left">
           <div>
             <h2 className="font-semibold text-[#e0ecff]">
               Keterbatasan — baca ini dulu
@@ -487,7 +550,7 @@ export default function Home() {
         </section>
 
         <footer className="mt-16 border-t border-[#1e3a5f] pt-5 font-mono text-xs text-[#8fb0d8]">
-          Fake Image Detection · Xception transfer learning · demo untuk portfolio
+          Fake Image Detection · Xception · Next.js + TensorFlow.js
         </footer>
       </main>
       {cropOpen && asli && (
@@ -711,11 +774,338 @@ function BarProb({
   );
 }
 
-function Angka({ nilai, label }: { nilai: string; label: string }) {
+
+/* ===== Dokumentasi training (grafik dari metrik run asli 16 Des 2026) ===== */
+
+function DokumentasiTraining() {
+  return (
+    <section
+      className="mt-16 border-t border-[#1e3a5f] pt-8 text-left"
+      aria-label="Dokumentasi training"
+    >
+      <h2 className="font-mono text-[11px] uppercase tracking-[0.3em] text-[#8fb0d8]">
+        Dokumentasi training
+      </h2>
+      <p className="mt-3 max-w-2xl text-sm leading-relaxed text-[#a9c4e4]">
+        Model dilatih ulang di Google Colab (GPU T4) dengan konfigurasi yang
+        sama seperti notebook tugas aslinya. Grafik di bawah dibuat dari metrik
+        run asli tersebut — bukan screenshot, dan kurva per epoch tidak
+        ditampilkan karena history lengkapnya tidak tersimpan.
+      </p>
+
+      <div className="mx-auto mt-8 max-w-xl">
+        <div className="rounded-2xl border border-[#1e3a5f] bg-[#0a1a33]/70 p-5">
+          <h3 className="font-semibold text-[#e0ecff]">
+            Perbandingan akurasi
+          </h3>
+          <p className="mt-1 text-xs text-[#8fb0d8]">
+            Threshold 0,31 dipilih dari validasi, bukan dari data test
+          </p>
+          <BarAkurasi />
+        </div>
+      </div>
+
+      <h3 className="mt-10 font-semibold text-[#e0ecff]">
+        Dua fase training
+      </h3>
+      <ol className="mt-4 grid gap-4 md:grid-cols-2">
+        <li className="rounded-2xl border border-[#1e3a5f] bg-[#0a1a33]/70 p-5">
+          <p className="font-mono text-[11px] uppercase tracking-[0.25em] text-[#60a5fa]">
+            Fase 1 · Feature extraction
+          </p>
+          <p className="mt-2 text-sm leading-relaxed text-[#a9c4e4]">
+            Base Xception (pre-trained ImageNet) dibekukan, hanya kepala
+            klasifikasi yang dilatih selama <strong className="text-[#e0ecff]">4 epoch</strong>:
+            GlobalAveragePooling → Dropout 0,3 → Dense sigmoid.
+          </p>
+        </li>
+        <li className="rounded-2xl border border-[#1e3a5f] bg-[#0a1a33]/70 p-5">
+          <p className="font-mono text-[11px] uppercase tracking-[0.25em] text-[#60a5fa]">
+            Fase 2 · Fine-tuning
+          </p>
+          <p className="mt-2 text-sm leading-relaxed text-[#a9c4e4]">
+            <strong className="text-[#e0ecff]">60 layer terakhir</strong> dibuka,
+            learning rate 1e-5, maks. 4 epoch + EarlyStopping. Val accuracy
+            terbaik <strong className="text-[#e0ecff]">93,917%</strong> di epoch 3;
+            akurasi train epoch 4 sebesar 94,04%.
+          </p>
+        </li>
+      </ol>
+
+      <dl className="mt-6 grid gap-4 text-sm sm:grid-cols-2 lg:grid-cols-3">
+        <KartuKonfig
+          judul="Dataset"
+          isi="Subset seimbang 40.000 gambar: 20.000 Real (FFHQ) + 20.000 Fake (StyleGAN), dari dataset 140K Real and Fake Faces."
+        />
+        <KartuKonfig
+          judul="Split & input"
+          isi="Stratified 70% train / 15% validasi / 15% test, seed 42. Input 299×299, normalisasi Xception ke rentang [-1, 1]."
+        />
+        <KartuKonfig
+          judul="Augmentasi"
+          isi="Flip horizontal, rotasi kecil ±10°, zoom, dan translasi — hanya aktif saat training, tidak mengubah data validasi/test."
+        />
+        <KartuKonfig
+          judul="Threshold & TTA"
+          isi="Threshold 0,31 dipilih dari validasi (akurasi validasi 96,05% dengan TTA). Prediksi memakai TTA: rata-rata probabilitas gambar asli + versi flip horizontal."
+        />
+        <KartuKonfig
+          judul="Hasil test"
+          isi="Standar (threshold 0,5, tanpa TTA): 94,98%, loss 0,1304. Final (TTA + threshold 0,31): 96,32%."
+        />
+        <KartuKonfig
+          judul="Model di web ini"
+          isi="Dikonversi ke TensorFlow.js float16, 41,9 MB, jalan di browser pengunjung. Selisih probabilitas vs model asli hanya ~1e-5."
+        />
+      </dl>
+
+      <p className="mt-8 flex flex-wrap gap-3 text-sm">
+        <a
+          href="https://colab.research.google.com/drive/10x_bsRHji9igfTNcGve6hHkw_tvLd8WF"
+          target="_blank"
+          rel="noreferrer"
+          className="rounded-full bg-[#2563eb] px-6 py-2.5 font-bold text-white shadow-[0_0_24px_rgba(37,99,235,0.45)]"
+        >
+          Notebook Colab ↗
+        </a>
+        <a
+          href="https://github.com/andipaa/Fake-Image-Detection-live-demo"
+          target="_blank"
+          rel="noreferrer"
+          className="rounded-full border border-[#2b4f7e] px-6 py-2.5 font-medium text-[#c7dcf7] transition-colors hover:border-[#60a5fa]"
+        >
+          Repo GitHub ↗
+        </a>
+      </p>
+    </section>
+  );
+}
+
+function HeatmapConfusion() {
+  const sel = [
+    { aktual: "Real", prediksi: "Real", nilai: 2894, persen: "96,47%", benar: true },
+    { aktual: "Real", prediksi: "Fake", nilai: 106, persen: "3,53%", benar: false },
+    { aktual: "Fake", prediksi: "Real", nilai: 115, persen: "3,83%", benar: false },
+    { aktual: "Fake", prediksi: "Fake", nilai: 2885, persen: "96,17%", benar: true },
+  ];
+  return (
+    <div className="mt-5">
+      <div
+        className="grid grid-cols-[auto_1fr_1fr] items-stretch gap-1.5 text-center"
+        role="img"
+        aria-label="Confusion matrix: Real benar 2.894, Real dikira Fake 106, Fake dikira Real 115, Fake benar 2.885"
+      >
+        <span />
+        <span className="pb-1 font-mono text-[11px] uppercase tracking-wider text-[#8fb0d8]">
+          Prediksi Real
+        </span>
+        <span className="pb-1 font-mono text-[11px] uppercase tracking-wider text-[#8fb0d8]">
+          Prediksi Fake
+        </span>
+        {sel.map((s, i) => (
+          <Fragment key={`${s.aktual}-${s.prediksi}`}>
+            {i % 2 === 0 && (
+              <span
+                key={`label-${s.aktual}`}
+                className="flex items-center pr-1 font-mono text-[11px] uppercase tracking-wider text-[#8fb0d8]"
+              >
+                {s.aktual}
+              </span>
+            )}
+            <div
+              key={`${s.aktual}-${s.prediksi}`}
+              className={`rounded-lg px-2 py-4 ${
+                s.benar
+                  ? "bg-[#2563eb] text-white shadow-[0_0_18px_rgba(37,99,235,0.45)]"
+                  : "bg-[#132c4f] text-[#8fb0d8]"
+              }`}
+            >
+              <div className="font-mono text-xl font-extrabold">
+                {s.nilai.toLocaleString("id-ID")}
+              </div>
+              <div className="mt-0.5 font-mono text-xs">{s.persen}</div>
+            </div>
+          </Fragment>
+        ))}
+      </div>
+      <p className="mt-3 text-xs leading-relaxed text-[#8fb0d8]">
+        Persen per baris. Diagonal biru terang = prediksi benar; dua sel gelap
+        adalah 221 gambar yang salah.
+      </p>
+    </div>
+  );
+}
+
+function BarAkurasi() {
+  const data = [
+    { label: "Test standar", detail: "thr 0,5 · tanpa TTA", nilai: 94.98, warna: "#2b4f7e" },
+    { label: "Validasi", detail: "TTA · thr 0,31", nilai: 96.05, warna: "#60a5fa" },
+    { label: "Test final", detail: "TTA · thr 0,31", nilai: 96.32, warna: "#2563eb" },
+  ];
+  const min = 90;
+  return (
+    <div className="mt-5">
+      <svg
+        viewBox="0 0 320 190"
+        className="w-full"
+        role="img"
+        aria-label="Grafik batang akurasi: test standar 94,98 persen, validasi 96,05 persen, test final 96,32 persen"
+      >
+        {data.map((d, i) => {
+          const x = 28 + i * 102;
+          const tinggi = ((d.nilai - min) / (100 - min)) * 118;
+          const y = 140 - tinggi;
+          return (
+            <g key={d.label}>
+              <rect x={x} y={y} width="58" height={tinggi} rx="6" fill={d.warna} />
+              <text
+                x={x + 29}
+                y={y - 8}
+                textAnchor="middle"
+                fill="#e0ecff"
+                fontSize="14"
+                fontWeight="800"
+                fontFamily="ui-monospace, monospace"
+              >
+                {d.nilai.toFixed(2).replace(".", ",")}%
+              </text>
+              <text
+                x={x + 29}
+                y="160"
+                textAnchor="middle"
+                fill="#c7dcf7"
+                fontSize="11.5"
+                fontWeight="600"
+              >
+                {d.label}
+              </text>
+              <text
+                x={x + 29}
+                y="176"
+                textAnchor="middle"
+                fill="#8fb0d8"
+                fontSize="10"
+                fontFamily="ui-monospace, monospace"
+              >
+                {d.detail}
+              </text>
+            </g>
+          );
+        })}
+        <line x1="14" y1="140" x2="308" y2="140" stroke="#2b4f7e" strokeWidth="1.5" />
+      </svg>
+      <p className="mt-1 text-xs leading-relaxed text-[#8fb0d8]">
+        Sumbu batang mulai dari 90% agar selisihnya terbaca. TTA + threshold
+        dari validasi menaikkan akurasi test dari 94,98% ke 96,32%.
+      </p>
+    </div>
+  );
+}
+
+function KartuKonfig({ judul, isi }: { judul: string; isi: string }) {
+  return (
+    <div className="rounded-2xl border border-[#1e3a5f] bg-[#0a1a33]/70 p-5">
+      <dt className="font-mono text-[11px] uppercase tracking-[0.25em] text-[#60a5fa]">
+        {judul}
+      </dt>
+      <dd className="mt-2 leading-relaxed text-[#a9c4e4]">{isi}</dd>
+    </div>
+  );
+}
+
+/* ===== Panel HUD samping lingkaran unggah ===== */
+
+function useCountUp(target: number, durasi = 1400) {
+  const [nilai, setNilai] = useState(0);
+  useEffect(() => {
+    if (window.matchMedia("(prefers-reduced-motion: reduce)").matches) {
+      setNilai(target);
+      return;
+    }
+    let raf = 0;
+    const mulai = performance.now();
+    const langkah = (t: number) => {
+      const p = Math.min((t - mulai) / durasi, 1);
+      setNilai(target * (1 - Math.pow(1 - p, 3)));
+      if (p < 1) raf = requestAnimationFrame(langkah);
+    };
+    raf = requestAnimationFrame(langkah);
+    return () => cancelAnimationFrame(raf);
+  }, [target, durasi]);
+  return nilai;
+}
+
+function AngkaHitung({
+  target,
+  format,
+  label,
+}: {
+  target: number;
+  format: (v: number) => string;
+  label: string;
+}) {
+  const nilai = useCountUp(target);
   return (
     <div>
-      <dd className="text-3xl font-extrabold text-[#e0ecff]">{nilai}</dd>
+      <dd className="font-mono text-3xl font-extrabold text-[#e0ecff]">
+        {format(nilai)}
+      </dd>
       <dt className="mt-1 text-xs leading-relaxed text-[#8fb0d8]">{label}</dt>
     </div>
+  );
+}
+
+function PanelPerforma() {
+  return (
+    <aside
+      aria-label="Performa model pada data test"
+      className="slide-left min-w-0 rounded-2xl border border-[#1e3a5f] bg-[#0a1a33]/70 p-5 text-left lg:sticky lg:top-8"
+    >
+      <h2 className="font-mono text-[11px] uppercase tracking-[0.25em] text-[#60a5fa]">
+        Performa · data test
+      </h2>
+      <p className="mt-1 text-xs text-[#8fb0d8]">
+        6.000 gambar, tidak dipakai training
+      </p>
+      <dl className="mt-5 grid grid-cols-2 gap-x-4 gap-y-5 lg:grid-cols-1">
+        <AngkaHitung
+          target={96.32}
+          format={(v) => `${v.toFixed(2).replace(".", ",")}%`}
+          label="Akurasi test final — TTA + threshold 0,31"
+        />
+        <AngkaHitung
+          target={94.98}
+          format={(v) => `${v.toFixed(2).replace(".", ",")}%`}
+          label="Akurasi standar — threshold 0,5, tanpa TTA"
+        />
+        <AngkaHitung
+          target={40000}
+          format={(v) => Math.round(v).toLocaleString("id-ID")}
+          label="Subset seimbang 20rb Real + 20rb Fake, split 70/15/15"
+        />
+        <AngkaHitung
+          target={221}
+          format={(v) => String(Math.round(v))}
+          label="Gambar test yang salah dari 6.000"
+        />
+      </dl>
+    </aside>
+  );
+}
+
+function PanelConfusion() {
+  return (
+    <aside
+      aria-label="Confusion matrix data test"
+      className="slide-right min-w-0 rounded-2xl border border-[#1e3a5f] bg-[#0a1a33]/70 p-5 text-left lg:sticky lg:top-8"
+    >
+      <h2 className="font-mono text-[11px] uppercase tracking-[0.25em] text-[#60a5fa]">
+        Confusion matrix
+      </h2>
+      <p className="mt-1 text-xs text-[#8fb0d8]">
+        Baris = aktual, kolom = prediksi
+      </p>
+      <HeatmapConfusion />
+    </aside>
   );
 }

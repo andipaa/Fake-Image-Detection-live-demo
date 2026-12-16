@@ -100,3 +100,38 @@ body {
     animation: none;
   }
 }
+
+/* Panel HUD masuk dari samping */
+.slide-left {
+  animation: slideLeft 0.8s ease-out both;
+}
+.slide-right {
+  animation: slideRight 0.8s ease-out both;
+}
+@keyframes slideLeft {
+  from {
+    opacity: 0;
+    transform: translateX(-36px);
+  }
+  to {
+    opacity: 1;
+    transform: translateX(0);
+  }
+}
+@keyframes slideRight {
+  from {
+    opacity: 0;
+    transform: translateX(36px);
+  }
+  to {
+    opacity: 1;
+    transform: translateX(0);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .slide-left,
+  .slide-right {
+    animation: none;
+  }
+}
