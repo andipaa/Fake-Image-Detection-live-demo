@@ -868,14 +868,6 @@ function DokumentasiTraining() {
         >
           Notebook Colab ↗
         </a>
-        <a
-          href="https://github.com/andipaa/Fake-Image-Detection-live-demo"
-          target="_blank"
-          rel="noreferrer"
-          className="rounded-full border border-[#2b4f7e] px-6 py-2.5 font-medium text-[#c7dcf7] transition-colors hover:border-[#60a5fa]"
-        >
-          Repo GitHub ↗
-        </a>
       </p>
     </section>
   );
