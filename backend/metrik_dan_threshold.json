@@ -1,0 +1,22 @@
+{
+  "threshold_terbaik_dari_validasi": 0.31,
+  "akurasi_validasi_pada_threshold": 0.9605,
+  "test_loss_evaluate_standar": 0.13039664924144745,
+  "test_accuracy_thr_0_5_tanpa_tta": 0.949833333492279,
+  "test_accuracy_tta_threshold_validasi": 0.9631666666666666,
+  "confusion_matrix_tn_fp_fn_tp": [
+    2894,
+    106,
+    115,
+    2885
+  ],
+  "class_names": [
+    "Real",
+    "Fake"
+  ],
+  "img_size": [
+    299,
+    299
+  ],
+  "model_file": "model_fake_detection_xception.keras"
+}
