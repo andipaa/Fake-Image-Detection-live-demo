@@ -4,7 +4,7 @@ import "./globals.css";
 export const metadata: Metadata = {
   title: "Fake Image Detection — Real atau Fake?",
   description:
-    "Model Xception untuk membedakan wajah asli (FFHQ) dan wajah hasil generate StyleGAN. Akurasi test 96,32%.",
+    "Model Xception v2 untuk membedakan wajah asli dan wajah hasil generate AI lintas generator. Akurasi test 91,02%.",
 };
 
 export default function RootLayout({

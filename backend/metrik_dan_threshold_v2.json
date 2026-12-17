@@ -1,0 +1,82 @@
+{
+  "versi": "v2 lintas generator",
+  "sumber_data": "Campuran: FFHQ+StyleGAN (RajuFace/140k-Real-and-Fake-Faces) + wajah COCO/SD21/SDXL/SD3/DALLE3/Midjourney (Drake26/Defactify_Image_Dataset, crop Haar)",
+  "komposisi_dataset": {
+    "stylegan": 8000,
+    "ffhq": 11321,
+    "sdxl": 1002,
+    "sd3": 1006,
+    "sd21": 808,
+    "coco": 337,
+    "midjourney": 441,
+    "dalle3": 401
+  },
+  "total_dataset": 23316,
+  "split": {
+    "train": 16320,
+    "validasi": 3498,
+    "test": 3498
+  },
+  "threshold_terbaik_dari_validasi": 0.3,
+  "akurasi_validasi_pada_threshold": 0.9070897655803316,
+  "test_loss_evaluate_standar": 0.2899809181690216,
+  "test_accuracy_thr_0_5_tanpa_tta": 0.8885077238082886,
+  "test_accuracy_tta_threshold_validasi": 0.9102344196683819,
+  "confusion_matrix_tn_fp_fn_tp": [
+    1633,
+    117,
+    197,
+    1551
+  ],
+  "akurasi_per_sumber_test": {
+    "ffhq": {
+      "n_test": 1699,
+      "akurasi": 0.9523248969982343,
+      "kelas": "Real"
+    },
+    "coco": {
+      "n_test": 51,
+      "akurasi": 0.29411764705882354,
+      "kelas": "Real"
+    },
+    "stylegan": {
+      "n_test": 1200,
+      "akurasi": 0.8775,
+      "kelas": "Fake"
+    },
+    "sd21": {
+      "n_test": 121,
+      "akurasi": 0.8925619834710744,
+      "kelas": "Fake"
+    },
+    "sdxl": {
+      "n_test": 150,
+      "akurasi": 0.92,
+      "kelas": "Fake"
+    },
+    "sd3": {
+      "n_test": 151,
+      "akurasi": 0.8609271523178808,
+      "kelas": "Fake"
+    },
+    "dalle3": {
+      "n_test": 60,
+      "akurasi": 0.9833333333333333,
+      "kelas": "Fake"
+    },
+    "midjourney": {
+      "n_test": 66,
+      "akurasi": 0.9545454545454546,
+      "kelas": "Fake"
+    }
+  },
+  "class_names": [
+    "Real",
+    "Fake"
+  ],
+  "img_size": [
+    299,
+    299
+  ],
+  "model_file": "model_fake_detection_xception_v2.keras"
+}

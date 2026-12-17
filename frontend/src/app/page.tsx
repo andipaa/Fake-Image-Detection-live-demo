@@ -445,7 +445,7 @@ export default function Home() {
 
           {loading && (
             <p className="mt-4 font-mono text-xs text-[#60a5fa]" aria-live="polite">
-              memindai wajah… TTA flip horizontal · threshold 0,31
+              memindai wajah… TTA flip horizontal · threshold 0,30
             </p>
           )}
 
@@ -532,14 +532,17 @@ export default function Home() {
             </h2>
             <ul className="mt-3 list-disc space-y-2 pl-5 text-sm leading-relaxed text-[#a9c4e4]">
               <li>
-                Model hanya belajar membedakan <em>wajah StyleGAN</em> vs{" "}
-                <em>foto FFHQ</em>. Ini <strong>bukan</strong> detektor deepfake
-                umum: wajah hasil Midjourney, Stable Diffusion, atau face-swap
-                video bisa lolos atau salah nilai.
+                Model v2 dilatih lintas generator (StyleGAN, Midjourney,
+                Stable Diffusion, DALL-E 3), jadi wajah AI modern jauh lebih
+                sering ketangkap. Tapi ini tetap <strong>bukan</strong> bukti
+                keaslian: generator terbaru atau face-swap video masih bisa
+                lolos.
               </li>
               <li>
-                Foto asli yang sangat terkompresi, buram, miring, atau wajahnya
-                kecil bisa dinilai Fake — dan sebaliknya.
+                Foto asli di luar gaya FFHQ — misalnya crop wajah kecil/blur
+                ala COCO — rawan dinilai Fake (di data test cuma 29,41% yang
+                benar, n=51). Foto terkompresi, hitam-putih, miring, atau
+                wajahnya kecil juga bisa salah nilai, dan sebaliknya.
               </li>
               <li>
                 Hasil di halaman ini adalah perkiraan model, bukan bukti
@@ -775,7 +778,7 @@ function BarProb({
 }
 
 
-/* ===== Dokumentasi training (grafik dari metrik run asli 16 Des 2026) ===== */
+/* ===== Dokumentasi training v2 (grafik dari metrik run asli 17–18 Des 2026) ===== */
 
 function DokumentasiTraining() {
   return (
@@ -787,10 +790,10 @@ function DokumentasiTraining() {
         Dokumentasi training
       </h2>
       <p className="mt-3 max-w-2xl text-sm leading-relaxed text-[#a9c4e4]">
-        Model dilatih ulang di Google Colab (GPU T4) dengan konfigurasi yang
-        sama seperti notebook tugas aslinya. Grafik di bawah dibuat dari metrik
-        run asli tersebut — bukan screenshot, dan kurva per epoch tidak
-        ditampilkan karena history lengkapnya tidak tersimpan.
+        Model v2 dilatih ulang di Google Colab (GPU T4) dengan dataset
+        campuran lintas generator, menggantikan v1 yang hanya belajar
+        StyleGAN vs FFHQ. Grafik di bawah dibuat dari metrik run asli
+        tersebut — bukan screenshot.
       </p>
 
       <div className="mx-auto mt-8 max-w-xl">
@@ -799,9 +802,21 @@ function DokumentasiTraining() {
             Perbandingan akurasi
           </h3>
           <p className="mt-1 text-xs text-[#8fb0d8]">
-            Threshold 0,31 dipilih dari validasi, bukan dari data test
+            Threshold 0,30 dipilih dari validasi, bukan dari data test
           </p>
           <BarAkurasi />
+        </div>
+      </div>
+
+      <div className="mx-auto mt-6 max-w-xl">
+        <div className="rounded-2xl border border-[#1e3a5f] bg-[#0a1a33]/70 p-5">
+          <h3 className="font-semibold text-[#e0ecff]">
+            Akurasi per sumber (data test)
+          </h3>
+          <p className="mt-1 text-xs text-[#8fb0d8]">
+            TTA + threshold 0,30 · n = jumlah gambar test per sumber
+          </p>
+          <BarPerSumber />
         </div>
       </div>
 
@@ -826,8 +841,8 @@ function DokumentasiTraining() {
           <p className="mt-2 text-sm leading-relaxed text-[#a9c4e4]">
             <strong className="text-[#e0ecff]">60 layer terakhir</strong> dibuka,
             learning rate 1e-5, maks. 4 epoch + EarlyStopping. Val accuracy
-            terbaik <strong className="text-[#e0ecff]">93,917%</strong> di epoch 3;
-            akurasi train epoch 4 sebesar 94,04%.
+            terbaik <strong className="text-[#e0ecff]">88,39%</strong> di epoch 4;
+            akurasi train epoch 4 sebesar 88,54%.
           </p>
         </li>
       </ol>
@@ -835,33 +850,33 @@ function DokumentasiTraining() {
       <dl className="mt-6 grid gap-4 text-sm sm:grid-cols-2 lg:grid-cols-3">
         <KartuKonfig
           judul="Dataset"
-          isi="Subset seimbang 40.000 gambar: 20.000 Real (FFHQ) + 20.000 Fake (StyleGAN), dari dataset 140K Real and Fake Faces."
+          isi="23.316 gambar seimbang (11.658 Real + 11.658 Fake): FFHQ 11.321 + COCO 337 vs StyleGAN 8.000 + SD3 1.006 + SDXL 1.002 + SD2.1 808 + Midjourney 441 + DALL-E 3 401. Wajah modern disaring dari Defactify (caption + deteksi Haar + crop rapat)."
         />
         <KartuKonfig
           judul="Split & input"
-          isi="Stratified 70% train / 15% validasi / 15% test, seed 42. Input 299×299, normalisasi Xception ke rentang [-1, 1]."
+          isi="Stratified 70% train (16.320) / 15% validasi (3.498) / 15% test (3.498) menurut label+sumber, seed 42. Input 299×299, normalisasi Xception ke rentang [-1, 1]."
         />
         <KartuKonfig
           judul="Augmentasi"
-          isi="Flip horizontal, rotasi kecil ±10°, zoom, dan translasi — hanya aktif saat training, tidak mengubah data validasi/test."
+          isi="Flip horizontal, crop longgar (padding acak), brightness/contrast, grayscale 15%, kompresi JPEG acak, dan blur ringan — hanya aktif saat training, tidak mengubah data validasi/test."
         />
         <KartuKonfig
           judul="Threshold & TTA"
-          isi="Threshold 0,31 dipilih dari validasi (akurasi validasi 96,05% dengan TTA). Prediksi memakai TTA: rata-rata probabilitas gambar asli + versi flip horizontal."
+          isi="Threshold 0,30 dipilih dari validasi (akurasi validasi 90,71% dengan TTA). Prediksi memakai TTA: rata-rata probabilitas gambar asli + versi flip horizontal."
         />
         <KartuKonfig
           judul="Hasil test"
-          isi="Standar (threshold 0,5, tanpa TTA): 94,98%, loss 0,1304. Final (TTA + threshold 0,31): 96,32%."
+          isi="Standar (threshold 0,5, tanpa TTA): 88,85%, loss 0,2900. Final (TTA + threshold 0,30): 91,02% dari 3.498 gambar test, 314 salah."
         />
         <KartuKonfig
           judul="Model di web ini"
-          isi="Dikonversi ke TensorFlow.js float16, 41,9 MB, jalan di browser pengunjung. Selisih probabilitas vs model asli hanya ~1e-5."
+          isi="Dikonversi ke TensorFlow.js float16, 41,8 MB, jalan di browser pengunjung. Selisih probabilitas vs model asli maks. 4,5e-4 pada gambar uji sintetis."
         />
       </dl>
 
       <p className="mt-8 flex flex-wrap gap-3 text-sm">
         <a
-          href="https://colab.research.google.com/drive/10x_bsRHji9igfTNcGve6hHkw_tvLd8WF"
+          href="https://colab.research.google.com/drive/1bpaN6kOCkUqkiBIXhackiivd8c0yt8tS"
           target="_blank"
           rel="noreferrer"
           className="rounded-full bg-[#2563eb] px-6 py-2.5 font-bold text-white shadow-[0_0_24px_rgba(37,99,235,0.45)]"
@@ -875,17 +890,17 @@ function DokumentasiTraining() {
 
 function HeatmapConfusion() {
   const sel = [
-    { aktual: "Real", prediksi: "Real", nilai: 2894, persen: "96,47%", benar: true },
-    { aktual: "Real", prediksi: "Fake", nilai: 106, persen: "3,53%", benar: false },
-    { aktual: "Fake", prediksi: "Real", nilai: 115, persen: "3,83%", benar: false },
-    { aktual: "Fake", prediksi: "Fake", nilai: 2885, persen: "96,17%", benar: true },
+    { aktual: "Real", prediksi: "Real", nilai: 1633, persen: "93,31%", benar: true },
+    { aktual: "Real", prediksi: "Fake", nilai: 117, persen: "6,69%", benar: false },
+    { aktual: "Fake", prediksi: "Real", nilai: 197, persen: "11,27%", benar: false },
+    { aktual: "Fake", prediksi: "Fake", nilai: 1551, persen: "88,73%", benar: true },
   ];
   return (
     <div className="mt-5">
       <div
         className="grid grid-cols-[auto_1fr_1fr] items-stretch gap-1.5 text-center"
         role="img"
-        aria-label="Confusion matrix: Real benar 2.894, Real dikira Fake 106, Fake dikira Real 115, Fake benar 2.885"
+        aria-label="Confusion matrix: Real benar 1.633, Real dikira Fake 117, Fake dikira Real 197, Fake benar 1.551"
       >
         <span />
         <span className="pb-1 font-mono text-[11px] uppercase tracking-wider text-[#8fb0d8]">
@@ -922,7 +937,7 @@ function HeatmapConfusion() {
       </div>
       <p className="mt-3 text-xs leading-relaxed text-[#8fb0d8]">
         Persen per baris. Diagonal biru terang = prediksi benar; dua sel gelap
-        adalah 221 gambar yang salah.
+        adalah 314 gambar yang salah dari 3.498 test.
       </p>
     </div>
   );
@@ -930,18 +945,18 @@ function HeatmapConfusion() {
 
 function BarAkurasi() {
   const data = [
-    { label: "Test standar", detail: "thr 0,5 · tanpa TTA", nilai: 94.98, warna: "#2b4f7e" },
-    { label: "Validasi", detail: "TTA · thr 0,31", nilai: 96.05, warna: "#60a5fa" },
-    { label: "Test final", detail: "TTA · thr 0,31", nilai: 96.32, warna: "#2563eb" },
+    { label: "Test standar", detail: "thr 0,5 · tanpa TTA", nilai: 88.85, warna: "#2b4f7e" },
+    { label: "Validasi", detail: "TTA · thr 0,30", nilai: 90.71, warna: "#60a5fa" },
+    { label: "Test final", detail: "TTA · thr 0,30", nilai: 91.02, warna: "#2563eb" },
   ];
-  const min = 90;
+  const min = 85;
   return (
     <div className="mt-5">
       <svg
         viewBox="0 0 320 190"
         className="w-full"
         role="img"
-        aria-label="Grafik batang akurasi: test standar 94,98 persen, validasi 96,05 persen, test final 96,32 persen"
+        aria-label="Grafik batang akurasi: test standar 88,85 persen, validasi 90,71 persen, test final 91,02 persen"
       >
         {data.map((d, i) => {
           const x = 28 + i * 102;
@@ -987,8 +1002,47 @@ function BarAkurasi() {
         <line x1="14" y1="140" x2="308" y2="140" stroke="#2b4f7e" strokeWidth="1.5" />
       </svg>
       <p className="mt-1 text-xs leading-relaxed text-[#8fb0d8]">
-        Sumbu batang mulai dari 90% agar selisihnya terbaca. TTA + threshold
-        dari validasi menaikkan akurasi test dari 94,98% ke 96,32%.
+        Sumbu batang mulai dari 85% agar selisihnya terbaca. TTA + threshold
+        dari validasi menaikkan akurasi test dari 88,85% ke 91,02%.
+      </p>
+    </div>
+  );
+}
+
+function BarPerSumber() {
+  const data = [
+    { sumber: "DALL-E 3 (Fake)", nilai: 98.33, n: 60 },
+    { sumber: "Midjourney (Fake)", nilai: 95.45, n: 66 },
+    { sumber: "FFHQ (Real)", nilai: 95.23, n: 1699 },
+    { sumber: "SDXL (Fake)", nilai: 92.0, n: 150 },
+    { sumber: "SD 2.1 (Fake)", nilai: 89.26, n: 121 },
+    { sumber: "StyleGAN (Fake)", nilai: 87.75, n: 1200 },
+    { sumber: "SD3 (Fake)", nilai: 86.09, n: 151 },
+    { sumber: "COCO (Real)", nilai: 29.41, n: 51 },
+  ];
+  return (
+    <div className="mt-4 space-y-2.5">
+      {data.map((d) => (
+        <div key={d.sumber}>
+          <div className="flex items-baseline justify-between gap-2 text-xs">
+            <span className="font-medium text-[#c7dcf7]">
+              {d.sumber} <span className="font-mono text-[#8fb0d8]">n={d.n.toLocaleString("id-ID")}</span>
+            </span>
+            <span className="font-mono font-bold text-[#e0ecff]">
+              {d.nilai.toFixed(2).replace(".", ",")}%
+            </span>
+          </div>
+          <div className="mt-1 h-2 w-full overflow-hidden rounded-full bg-[#1e3a5f]">
+            <div
+              className={`h-full rounded-full ${d.nilai < 50 ? "bg-[#fb923c]" : "bg-[#2563eb]"}`}
+              style={{ width: `${d.nilai}%` }}
+            />
+          </div>
+        </div>
+      ))}
+      <p className="pt-1 text-xs leading-relaxed text-[#8fb0d8]">
+        Wajah AI modern mayoritas ketangkap. Kelemahan terbesar: wajah asli
+        COCO yang crop-nya kecil/blur cuma 29,41% benar (sampel kecil, n=51).
       </p>
     </div>
   );
@@ -1057,28 +1111,28 @@ function PanelPerforma() {
         Performa · data test
       </h2>
       <p className="mt-1 text-xs text-[#8fb0d8]">
-        6.000 gambar, tidak dipakai training
+        3.498 gambar, tidak dipakai training
       </p>
       <dl className="mt-5 grid grid-cols-2 gap-x-4 gap-y-5 lg:grid-cols-1">
         <AngkaHitung
-          target={96.32}
+          target={91.02}
           format={(v) => `${v.toFixed(2).replace(".", ",")}%`}
-          label="Akurasi test final — TTA + threshold 0,31"
+          label="Akurasi test final — TTA + threshold 0,30"
         />
         <AngkaHitung
-          target={94.98}
+          target={88.85}
           format={(v) => `${v.toFixed(2).replace(".", ",")}%`}
           label="Akurasi standar — threshold 0,5, tanpa TTA"
         />
         <AngkaHitung
-          target={40000}
+          target={23316}
           format={(v) => Math.round(v).toLocaleString("id-ID")}
-          label="Subset seimbang 20rb Real + 20rb Fake, split 70/15/15"
+          label="Dataset seimbang lintas generator, split 70/15/15"
         />
         <AngkaHitung
-          target={221}
+          target={314}
           format={(v) => String(Math.round(v))}
-          label="Gambar test yang salah dari 6.000"
+          label="Gambar test yang salah dari 3.498"
         />
       </dl>
     </aside>

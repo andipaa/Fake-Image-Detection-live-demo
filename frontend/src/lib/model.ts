@@ -3,7 +3,7 @@
 // (atau NEXT_PUBLIC_MODEL_URL bila di-host di Hugging Face), lalu
 // di-cache browser. Gambar tidak pernah dikirim ke server.
 
-export const THRESHOLD = 0.31;
+export const THRESHOLD = 0.3;
 const MODEL_URL =
   process.env.NEXT_PUBLIC_MODEL_URL ?? "/model/model.json";
 
@@ -67,7 +67,7 @@ async function fileKeTensor(tf: Tfjs, file: File) {
   );
 }
 
-/** Prediksi satu gambar dengan TTA flip horizontal, threshold 0,31. */
+/** Prediksi satu gambar dengan TTA flip horizontal, threshold 0,30. */
 export async function prediksi(
   file: File,
   onProgress?: (fraksi: number) => void,
